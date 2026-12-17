@@ -10,7 +10,7 @@ interface VoidHeadphonesModelProps {
   showAnnotations: boolean;
 }
 
-/** Concentric radial brushed-metal bump + roughness map */
+/** Concentric radial brushed-metal bump + anisotropic sheen map */
 function createConcentricBrushedTexture(): THREE.CanvasTexture {
   const size = 512;
   const canvas = document.createElement('canvas');
@@ -24,14 +24,25 @@ function createConcentricBrushedTexture(): THREE.CanvasTexture {
     ctx.fillStyle = '#808080';
     ctx.fillRect(0, 0, size, size);
 
-    for (let r = 2; r < size / 2; r += 1.1) {
-      const shade = 112 + Math.floor(Math.sin(r * 0.9) * 26 + (Math.random() - 0.5) * 20);
+    // Fine concentric lathe grooves
+    for (let r = 2; r < size / 2; r += 1) {
+      const shade = 116 + Math.floor(Math.sin(r * 1.1) * 24 + (Math.random() - 0.5) * 18);
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
       ctx.strokeStyle = `rgb(${shade},${shade},${shade})`;
       ctx.lineWidth = 1;
       ctx.stroke();
     }
+
+    // Subtle radial bowtie specular modulation matching CNC spun aluminum
+    const grad = ctx.createConicGradient(0.55, cx, cy);
+    grad.addColorStop(0.0, 'rgba(255,255,255,0.22)');
+    grad.addColorStop(0.25, 'rgba(0,0,0,0.18)');
+    grad.addColorStop(0.5, 'rgba(255,255,255,0.22)');
+    grad.addColorStop(0.75, 'rgba(0,0,0,0.18)');
+    grad.addColorStop(1.0, 'rgba(255,255,255,0.22)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
   }
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -40,7 +51,7 @@ function createConcentricBrushedTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/** Procedural pebbled leather grain bump map */
+/** Procedural soft leather grain bump map */
 function createLeatherGrainTexture(): THREE.CanvasTexture {
   const size = 256;
   const canvas = document.createElement('canvas');
@@ -49,13 +60,13 @@ function createLeatherGrainTexture(): THREE.CanvasTexture {
   const ctx = canvas.getContext('2d');
 
   if (ctx) {
-    ctx.fillStyle = '#787878';
+    ctx.fillStyle = '#7a7a7a';
     ctx.fillRect(0, 0, size, size);
-    for (let i = 0; i < 6500; i++) {
+    for (let i = 0; i < 8000; i++) {
       const x = Math.random() * size;
       const y = Math.random() * size;
-      const r = 0.7 + Math.random() * 1.4;
-      const v = 90 + Math.floor(Math.random() * 75);
+      const r = 0.6 + Math.random() * 1.3;
+      const v = 85 + Math.floor(Math.random() * 85);
       ctx.fillStyle = `rgb(${v},${v},${v})`;
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -66,7 +77,7 @@ function createLeatherGrainTexture(): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(4, 4);
+  tex.repeat.set(5, 5);
   return tex;
 }
 
@@ -89,26 +100,26 @@ export function VoidHeadphonesModel({
   const brushedTex = useMemo(() => createConcentricBrushedTexture(), []);
   const leatherTex = useMemo(() => createLeatherGrainTexture(), []);
 
-  // 1. Sculpted LatheGeometry for the CNC Brushed Aluminum Ear Cup Housing
+  // 1. Sculpted LatheGeometry for the CNC Brushed Aluminum Ear Cup Housing (larger, authentic img/01.jpg profile)
   const cupShellGeo = useMemo(() => {
     const pts = [
-      new THREE.Vector2(0.0, 0.255),
-      new THREE.Vector2(0.46, 0.255),
-      new THREE.Vector2(0.505, 0.242),
-      new THREE.Vector2(0.535, 0.205),
-      new THREE.Vector2(0.545, 0.14),
-      new THREE.Vector2(0.542, 0.04),
-      new THREE.Vector2(0.525, 0.02),
+      new THREE.Vector2(0.0, 0.275),
+      new THREE.Vector2(0.49, 0.275),
+      new THREE.Vector2(0.545, 0.258),
+      new THREE.Vector2(0.575, 0.215),
+      new THREE.Vector2(0.585, 0.14),
+      new THREE.Vector2(0.58, 0.03),
+      new THREE.Vector2(0.555, 0.0),
     ];
-    const geo = new THREE.LatheGeometry(pts, 72);
-    geo.rotateZ(-Math.PI / 2); // Align lathe Y-axis along +X
+    const geo = new THREE.LatheGeometry(pts, 80);
+    geo.rotateZ(-Math.PI / 2);
     geo.computeVertexNormals();
     return geo;
   }, []);
 
-  // 2. Sculpted Cushion with Organic Radial Leather Pleats & Elliptical Profile
+  // 2. Deep, Puffy Oval Leather Cushion with Soft Organic Pleats
   const pleatedCushionGeo = useMemo(() => {
-    const geo = new THREE.TorusGeometry(0.405, 0.155, 42, 96);
+    const geo = new THREE.TorusGeometry(0.43, 0.18, 48, 112);
     const pos = geo.attributes.position;
     const v = new THREE.Vector3();
 
@@ -116,16 +127,15 @@ export function VoidHeadphonesModel({
       v.fromBufferAttribute(pos, i);
       const angle = Math.atan2(v.y, v.x);
       const distFromCenter = Math.hypot(v.x, v.y);
-      // Add realistic soft leather compression pleats on the inner & front face
-      const innerWeight = THREE.MathUtils.smoothstep(0.54 - distFromCenter, 0.0, 0.24);
+      const innerWeight = THREE.MathUtils.smoothstep(0.56 - distFromCenter, 0.0, 0.28);
       const pleat =
-        Math.sin(angle * 22) * 0.0085 +
-        Math.sin(angle * 37 + 1.2) * 0.005 +
-        Math.cos(angle * 13) * 0.004;
-      const factor = 1 + pleat * (0.45 + innerWeight * 1.35);
+        Math.sin(angle * 24) * 0.011 +
+        Math.sin(angle * 41 + 1.4) * 0.0065 +
+        Math.cos(angle * 15) * 0.005;
+      const factor = 1 + pleat * (0.4 + innerWeight * 1.6);
       v.x *= factor;
-      v.y *= factor * 1.07; // Subtle natural oval ear-cup proportion
-      v.z *= 1 + pleat * 0.65;
+      v.y *= factor * 1.09;
+      v.z *= 0.88 * (1 + pleat * 0.7); // Slightly flatter contact face
       pos.setXYZ(i, v.x, v.y, v.z);
     }
 
@@ -137,13 +147,13 @@ export function VoidHeadphonesModel({
   // 3. Crisp Extruded "V" Emblem
   const vEmblemGeo = useMemo(() => {
     const s = new THREE.Shape();
-    s.moveTo(-0.072, 0.068);
-    s.lineTo(-0.042, 0.068);
-    s.lineTo(0.0, -0.022);
-    s.lineTo(0.042, 0.068);
-    s.lineTo(0.072, 0.068);
-    s.lineTo(0.014, -0.068);
-    s.lineTo(-0.014, -0.068);
+    s.moveTo(-0.075, 0.072);
+    s.lineTo(-0.044, 0.072);
+    s.lineTo(0.0, -0.024);
+    s.lineTo(0.044, 0.072);
+    s.lineTo(0.075, 0.072);
+    s.lineTo(0.015, -0.072);
+    s.lineTo(-0.015, -0.072);
     s.closePath();
 
     const geo = new THREE.ExtrudeGeometry(s, {
@@ -158,48 +168,57 @@ export function VoidHeadphonesModel({
     return geo;
   }, []);
 
-  // 4. Contoured Padded Leather Headband Arch (flattened wide profile)
+  // 4. Contoured Padded Leather Headband Arch
   const headbandGeometry = useMemo(() => {
     const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.78, 0.56, 0),
-      new THREE.Vector3(-0.72, 0.92, 0),
-      new THREE.Vector3(-0.42, 1.19, 0),
-      new THREE.Vector3(0, 1.28, 0),
-      new THREE.Vector3(0.42, 1.19, 0),
-      new THREE.Vector3(0.72, 0.92, 0),
-      new THREE.Vector3(0.78, 0.56, 0),
+      new THREE.Vector3(-0.79, 0.57, 0),
+      new THREE.Vector3(-0.73, 0.94, 0),
+      new THREE.Vector3(-0.43, 1.22, 0),
+      new THREE.Vector3(0, 1.31, 0),
+      new THREE.Vector3(0.43, 1.22, 0),
+      new THREE.Vector3(0.73, 0.94, 0),
+      new THREE.Vector3(0.79, 0.57, 0),
     ]);
-    const geo = new THREE.TubeGeometry(curve, 72, 0.105, 28, false);
-    // Flatten slightly along Z/Y for an authentic wide padded headband silhouette
-    geo.scale(1, 1, 1.28);
+    const geo = new THREE.TubeGeometry(curve, 72, 0.112, 28, false);
+    geo.scale(1, 1, 1.32);
     geo.computeVertexNormals();
     return geo;
   }, []);
 
   const materials = useMemo(() => {
-    const brushedAluminum = new THREE.MeshStandardMaterial({
+    // Anisotropic Physical Material for true spun-aluminum sheen
+    const brushedAluminum = new THREE.MeshPhysicalMaterial({
       color: new THREE.Color(finish.aluminumHex),
       metalness: finish.metalness,
       roughness: finish.roughness,
+      anisotropy: 0.92,
+      anisotropyRotation: 0.45,
+      clearcoat: 0.18,
+      clearcoatRoughness: 0.22,
       bumpMap: brushedTex,
-      bumpScale: 0.005,
+      bumpScale: 0.004,
       roughnessMap: brushedTex,
-      envMapIntensity: 1.85,
+      envMapIntensity: 2.1,
     });
 
-    const polishedRim = new THREE.MeshStandardMaterial({
+    const polishedRim = new THREE.MeshPhysicalMaterial({
       color: new THREE.Color(finish.accentHex),
-      metalness: 0.97,
-      roughness: 0.11,
-      envMapIntensity: 2.0,
+      metalness: 0.98,
+      roughness: 0.09,
+      clearcoat: 0.4,
+      envMapIntensity: 2.2,
     });
 
-    const leather = new THREE.MeshStandardMaterial({
+    // Physical Leather with soft grazing sheen
+    const leather = new THREE.MeshPhysicalMaterial({
       color: new THREE.Color(finish.leatherHex),
-      metalness: 0.05,
-      roughness: 0.68,
+      metalness: 0.04,
+      roughness: 0.48,
+      sheen: 0.8,
+      sheenRoughness: 0.45,
+      sheenColor: new THREE.Color('#5a6068'),
       bumpMap: leatherTex,
-      bumpScale: 0.006,
+      bumpScale: 0.007,
     });
 
     const mattePlastic = new THREE.MeshStandardMaterial({
@@ -209,11 +228,11 @@ export function VoidHeadphonesModel({
     });
 
     const acousticMesh = new THREE.MeshStandardMaterial({
-      color: '#0b0c0e',
-      metalness: 0.1,
-      roughness: 0.88,
+      color: '#090a0c',
+      metalness: 0.08,
+      roughness: 0.9,
       bumpMap: leatherTex,
-      bumpScale: 0.008,
+      bumpScale: 0.01,
     });
 
     const copperCoil = new THREE.MeshStandardMaterial({
@@ -232,7 +251,7 @@ export function VoidHeadphonesModel({
     const emblemMat = new THREE.MeshStandardMaterial({
       color: new THREE.Color(finish.accentHex),
       emissive: new THREE.Color(finish.accentHex),
-      emissiveIntensity: 0.22,
+      emissiveIntensity: 0.25,
       metalness: 0.96,
       roughness: 0.1,
     });
@@ -254,11 +273,14 @@ export function VoidHeadphonesModel({
     const damp = 1 - Math.exp(-7 * delta);
 
     if (rootRef.current) {
-      rootRef.current.position.y = Math.sin(t * 1.1) * 0.032;
-      const targetRotY = -0.42 + scrollState.pointerX * 0.28;
-      const targetRotX = 0.07 + scrollState.pointerY * 0.14;
+      rootRef.current.position.y = Math.sin(t * 1.1) * 0.028;
+      // Match the exact diagonal hero pose from img/01.jpg
+      const targetRotY = -0.52 + scrollState.pointerX * 0.28;
+      const targetRotX = 0.06 + scrollState.pointerY * 0.14;
+      const targetRotZ = -0.06;
       rootRef.current.rotation.y = THREE.MathUtils.lerp(rootRef.current.rotation.y, targetRotY, damp);
       rootRef.current.rotation.x = THREE.MathUtils.lerp(rootRef.current.rotation.x, targetRotX, damp);
+      rootRef.current.rotation.z = THREE.MathUtils.lerp(rootRef.current.rotation.z, targetRotZ, damp);
     }
 
     const e = scrollState.explode;
@@ -286,7 +308,10 @@ export function VoidHeadphonesModel({
     const cushionRef = side === 'right' ? cushionRRef : cushionLRef;
 
     return (
-      <group position={[sign * 0.82, -0.08, 0]} rotation={[0, 0, sign * -0.08]}>
+      <group
+        position={[sign * 0.84, -0.10, 0]}
+        rotation={[0, sign * -0.12, sign * -0.10]} // Natural toe-in facing inward
+      >
         {/* 1. Sculpted Lathe CNC Brushed Aluminum Cup + V Emblem + Vents */}
         <group ref={capRef}>
           <mesh
@@ -295,23 +320,20 @@ export function VoidHeadphonesModel({
             rotation={[0, sign > 0 ? 0 : Math.PI, 0]}
             castShadow
           />
-          {/* Machined Chamfer Highlight Ring */}
-          <mesh rotation={[0, Math.PI / 2, 0]} position={[sign * 0.244, 0, 0]} material={materials.polishedRim}>
-            <torusGeometry args={[0.48, 0.012, 16, 72]} />
+          <mesh rotation={[0, Math.PI / 2, 0]} position={[sign * 0.262, 0, 0]} material={materials.polishedRim}>
+            <torusGeometry args={[0.515, 0.013, 16, 72]} />
           </mesh>
-          {/* Extruded "V" Emblem */}
           <mesh
             geometry={vEmblemGeo}
             material={materials.emblemMat}
-            position={[sign * 0.256, 0, 0]}
+            position={[sign * 0.275, 0, 0]}
             rotation={[0, sign > 0 ? 0 : Math.PI, 0]}
           />
-          {/* 3-slot acoustic vents (top & bottom) */}
-          {[0.495, -0.495].map((yVent, vIdx) => (
-            <group key={vIdx} position={[sign * 0.12, yVent, 0]}>
-              {[-0.035, 0, 0.035].map((zSlot, sIdx) => (
+          {[0.53, -0.53].map((yVent, vIdx) => (
+            <group key={vIdx} position={[sign * 0.13, yVent, 0]}>
+              {[-0.036, 0, 0.036].map((zSlot, sIdx) => (
                 <mesh key={sIdx} position={[0, 0, zSlot]} material={materials.mattePlastic}>
-                  <boxGeometry args={[0.06, 0.024, 0.015]} />
+                  <boxGeometry args={[0.065, 0.024, 0.016]} />
                 </mesh>
               ))}
             </group>
@@ -321,32 +343,32 @@ export function VoidHeadphonesModel({
         {/* 2. 45mm Beryllium Speaker Driver Assembly */}
         <group ref={driverRef}>
           <mesh rotation={[0, 0, Math.PI / 2]} position={[sign * 0.02, 0, 0]} material={materials.mattePlastic}>
-            <cylinderGeometry args={[0.24, 0.26, 0.09, 40]} />
+            <cylinderGeometry args={[0.25, 0.27, 0.09, 40]} />
           </mesh>
           <mesh rotation={[0, Math.PI / 2, 0]} position={[-sign * 0.02, 0, 0]} material={materials.copperCoil}>
-            <torusGeometry args={[0.16, 0.026, 16, 48]} />
+            <torusGeometry args={[0.165, 0.026, 16, 48]} />
           </mesh>
           <mesh rotation={[0, 0, Math.PI / 2]} position={[-sign * 0.04, 0, 0]} material={materials.berylliumDome}>
-            <cylinderGeometry args={[0.34, 0.18, 0.045, 48]} />
+            <cylinderGeometry args={[0.35, 0.18, 0.045, 48]} />
           </mesh>
         </group>
 
         {/* 3. Inner Acoustic Baffle & Perforated Mesh */}
         <group ref={baffleRef}>
           <mesh rotation={[0, 0, Math.PI / 2]} position={[-sign * 0.05, 0, 0]} material={materials.mattePlastic}>
-            <cylinderGeometry args={[0.525, 0.525, 0.045, 64]} />
+            <cylinderGeometry args={[0.555, 0.555, 0.045, 64]} />
           </mesh>
           <mesh rotation={[0, 0, Math.PI / 2]} position={[-sign * 0.08, 0, 0]} material={materials.acousticMesh}>
-            <cylinderGeometry args={[0.36, 0.36, 0.02, 48]} />
+            <cylinderGeometry args={[0.38, 0.38, 0.02, 48]} />
           </mesh>
         </group>
 
-        {/* 4. Pleated Soft Lambskin Leather Cushion */}
+        {/* 4. Deep Pleated Soft Lambskin Leather Cushion */}
         <group ref={cushionRef}>
           <mesh
             geometry={pleatedCushionGeo}
             material={materials.leather}
-            position={[-sign * 0.16, 0, 0]}
+            position={[-sign * 0.17, 0, 0]}
             castShadow
           />
         </group>
@@ -356,27 +378,22 @@ export function VoidHeadphonesModel({
 
   return (
     <group ref={rootRef}>
-      {/* Padded Leather Headband + Aluminum Collars + Stepped Sliders */}
       <group ref={headbandRef}>
         <mesh geometry={headbandGeometry} material={materials.leather} castShadow />
 
         {[-1, 1].map((sign) => (
           <group key={sign}>
-            {/* Machined Aluminum Collar */}
-            <mesh position={[sign * 0.78, 0.56, 0]} rotation={[0, 0, sign * -0.14]} material={materials.brushedAluminum}>
-              <cylinderGeometry args={[0.125, 0.122, 0.13, 36]} />
+            <mesh position={[sign * 0.79, 0.57, 0]} rotation={[0, 0, sign * -0.14]} material={materials.brushedAluminum}>
+              <cylinderGeometry args={[0.132, 0.128, 0.15, 36]} />
             </mesh>
-            {/* Polished Collar Chamfer */}
-            <mesh position={[sign * 0.79, 0.495, 0]} rotation={[0, 0, sign * -0.14]} material={materials.polishedRim}>
-              <cylinderGeometry args={[0.124, 0.124, 0.014, 36]} />
+            <mesh position={[sign * 0.80, 0.495, 0]} rotation={[0, 0, sign * -0.14]} material={materials.polishedRim}>
+              <cylinderGeometry args={[0.13, 0.13, 0.015, 36]} />
             </mesh>
-            {/* Dual-stepped Stainless Slider Stem */}
-            <mesh position={[sign * 0.81, 0.38, 0]} rotation={[0, 0, sign * -0.08]} material={materials.polishedRim}>
-              <cylinderGeometry args={[0.045, 0.045, 0.32, 24]} />
+            <mesh position={[sign * 0.82, 0.38, 0]} rotation={[0, 0, sign * -0.08]} material={materials.polishedRim}>
+              <cylinderGeometry args={[0.048, 0.048, 0.32, 24]} />
             </mesh>
-            {/* Yoke Pivot Hinge */}
-            <mesh position={[sign * 0.83, 0.24, 0]} rotation={[Math.PI / 2, 0, 0]} material={materials.brushedAluminum}>
-              <cylinderGeometry args={[0.04, 0.04, 0.14, 20]} />
+            <mesh position={[sign * 0.84, 0.24, 0]} rotation={[Math.PI / 2, 0, 0]} material={materials.brushedAluminum}>
+              <cylinderGeometry args={[0.044, 0.044, 0.15, 20]} />
             </mesh>
           </group>
         ))}
